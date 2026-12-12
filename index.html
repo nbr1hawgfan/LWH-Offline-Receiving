@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="LWH Receiving">
-<title>Offline Receiving | LWH</title>
+<title>Receiving | LWH</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -16,7 +16,7 @@
 <body>
 <div id="app">
   <header class="topbar">
-    <button id="backBtn" class="back" hidden aria-label="Back to receipts">&lsaquo; Receipts</button>
+    <button id="backBtn" class="back" hidden aria-label="Back to loads">&lsaquo; Loads</button>
     <div class="brand">
       <span class="brand-co">LWH</span>
       <span class="brand-app">Receiving</span>
@@ -37,142 +37,183 @@
 
   <!-- HOME -->
   <main id="viewHome" class="view">
-    <div id="setupWarn" class="fail-box" hidden>Setup needed: enter the server link and access key under Settings before sending receipts.</div>
-    <div class="home-actions">
-      <button id="newBtn" class="btn btn-primary btn-xl">Start new receipt</button>
+    <section id="signCard" class="card sign-card" hidden>
+      <h3>Sign in</h3>
+      <p class="hint">Employee ID and the same PIN as the PTO / time off app. Sign in once while you have signal; the phone stays signed in after that.</p>
+      <div class="grid2">
+        <label class="field"><span>Employee ID</span><input id="siId" class="big" inputmode="numeric" autocomplete="username" maxlength="6"></label>
+        <label class="field"><span>PIN</span><input id="siPin" class="big" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8"></label>
+      </div>
+      <p id="siMsg" class="msg err" role="alert"></p>
+      <div class="tool-row">
+        <button id="siBtn" class="btn btn-primary">Sign in</button>
+        <button id="siOffline" class="btn">No signal: start without signing in</button>
+      </div>
+    </section>
+
+    <div id="whoBar" class="who-bar" hidden>
+      <span><strong id="whoName"></strong> <span id="whoSite" class="meta"></span></span>
+      <span id="syncLine" class="meta"></span>
     </div>
-    <h2 class="section-title">Receipts on this device</h2>
-    <div id="receiptList" class="load-list"></div>
+
+    <div class="home-actions">
+      <label class="btn btn-primary btn-xl" for="newPhoto">New load: take photo of the BOL</label>
+      <input id="newPhoto" type="file" accept="image/*" capture="environment" hidden>
+      <button id="newManual" class="btn btn-xl home-manual">New load: type it in</button>
+    </div>
+
+    <h2 class="section-title">Loads on this device</h2>
+    <div id="loadList" class="load-list"></div>
 
     <section class="tools">
       <h2 class="section-title">Settings</h2>
-      <p class="hint">Enter your name and site once per phone or tablet, then tap Test connection.</p>
-      <label class="field"><span>Your name (received by)</span>
+      <label class="field"><span>This device is at (consignee)</span>
+        <select id="sSite" class="big"></select></label>
+      <label class="field"><span>Name (used only when not signed in)</span>
         <input id="sName" class="big" autocomplete="name" maxlength="60"></label>
-      <label class="field"><span>Site</span>
-        <input id="sSite" class="big" maxlength="80" placeholder="New warehouse"></label>
-      <details class="advanced">
-        <summary>Advanced: server override (leave blank)</summary>
-        <p class="hint">The server is built into the app. Only fill these in to point this device at a different server.</p>
-      <label class="field"><span>Server link (Apps Script web app URL)</span>
-        <input id="sUrl" class="big" type="url" autocomplete="off" spellcheck="false" placeholder="Built in"></label>
-      <label class="field"><span>Access key</span>
-        <input id="sKey" class="big" type="password" autocomplete="off"></label>
-      </details>
+      <label class="check"><input type="checkbox" id="sAutoColor"> Fill color from the item number (a color scan is still checked)</label>
+      <label class="check"><input type="checkbox" id="sAskQty"> Always scan Qty (otherwise Qty is 1 unless the item needs more)</label>
       <div class="tool-row">
         <button id="saveSettingsBtn" class="btn btn-primary">Save settings</button>
-        <button id="testBtn" class="btn">Test connection</button>
-        <button id="sendAllBtn" class="btn">Send waiting receipts</button>
+        <button id="syncNowBtn" class="btn">Sync now</button>
+        <button id="signOutBtn" class="btn" hidden>Sign out</button>
       </div>
       <p class="msg" id="settingsMsg" role="status"></p>
+      <p class="meta" id="ocrInfo"></p>
       <p class="meta" id="storageInfo"></p>
     </section>
     <p class="foot">LWH Offline Receiving <span id="verLbl"></span></p>
   </main>
 
-  <!-- RECEIPT HEADER FORM -->
+  <!-- LOAD HEADER (new from BOL photo, or edit) -->
   <main id="viewForm" class="view" hidden>
-    <h2 id="formTitle" class="section-title">New receipt</h2>
-    <p class="hint">Fill in what's on the BOL. Every field accepts a scan. Fields marked <span class="req">*</span> are required.</p>
-    <form id="headForm" autocomplete="off" novalidate>
-      <label class="field"><span>BOL number <span class="req">*</span></span>
-        <div class="in-row">
-          <input id="fBol" class="big" required enterkeyhint="next" autocapitalize="characters" spellcheck="false">
-          <button type="button" class="cam-btn" data-target="fBol">Camera</button>
-        </div></label>
-      <div class="grid2">
-        <label class="field"><span>Customer <span class="req">*</span></span>
-          <input id="fCustomer" class="big" required enterkeyhint="next"></label>
-        <label class="field"><span>Carrier</span>
-          <input id="fCarrier" class="big" enterkeyhint="next"></label>
-        <label class="field"><span>Trailer number</span>
-          <input id="fTrailer" class="big" enterkeyhint="next" autocapitalize="characters"></label>
-        <label class="field"><span>PO / reference</span>
-          <input id="fPo" class="big" enterkeyhint="next" autocapitalize="characters"></label>
-        <label class="field"><span>Seal number</span>
-          <input id="fSeal" class="big" enterkeyhint="next" autocapitalize="characters"></label>
-        <label class="field"><span>Units on BOL (expected)</span>
-          <input id="fExpected" class="big" inputmode="numeric" enterkeyhint="done"></label>
+    <h2 id="formTitle" class="section-title">New load</h2>
+    <div id="ocrBox" class="ocr-box" hidden>
+      <img id="ocrImg" alt="BOL photo">
+      <div class="ocr-side">
+        <div id="ocrStatus" class="ocr-status">Reading the BOL...</div>
+        <div class="bar"><i id="ocrBar"></i></div>
+        <p id="ocrNote" class="hint"></p>
       </div>
-      <label class="field"><span>Notes</span>
-        <textarea id="fNotes" class="big" maxlength="1000"></textarea></label>
+    </div>
+    <form id="headForm" autocomplete="off" novalidate>
+      <label class="field" id="apptField"><span>Dock appointment (optional: fills PO, carrier, trailer)</span>
+        <select id="fAppt" class="big"></select></label>
+      <div id="apptCheck" class="appt-check" hidden></div>
+      <div class="grid2">
+        <label class="field"><span>Shipper <span class="req">*</span></span><select id="fShipper" class="big"></select></label>
+        <label class="field"><span>Consignee <span class="req">*</span></span><select id="fConsignee" class="big"></select></label>
+        <label class="field"><span>PO / Bill-To Ref <span class="req">*</span></span>
+          <input id="fPo" class="big" autocapitalize="characters" spellcheck="false" placeholder="CFM-26CFTTN-000000-0"></label>
+        <label class="field"><span>Order no</span>
+          <input id="fOrder" class="big" autocapitalize="characters" spellcheck="false" placeholder="CFM-26MX-N-CFM000000-0"></label>
+        <label class="field"><span>BOL number</span><input id="fBol" class="big" autocapitalize="characters" spellcheck="false"></label>
+        <label class="field"><span>Bill-to</span><input id="fBillTo" class="big" autocapitalize="characters"></label>
+        <label class="field"><span>Lot (arrival date) <span class="req">*</span></span><input id="fLot" class="big" inputmode="numeric" placeholder="12-12-26"></label>
+        <label class="field"><span>Pcs on BOL</span><input id="fExpected" class="big" inputmode="numeric"></label>
+        <label class="field"><span>Carrier</span><input id="fCarrier" class="big"></label>
+        <label class="field"><span>Trailer / container</span><input id="fTrailer" class="big" autocapitalize="characters"></label>
+        <label class="field"><span>Seal</span><input id="fSeal" class="big" autocapitalize="characters"></label>
+        <label class="field"><span>ArcBest ref (801...)</span><input id="fArc" class="big" inputmode="numeric"></label>
+      </div>
+      <p id="bolExtra" class="hint"></p>
+      <label class="field"><span>Notes</span><textarea id="fNotes" class="big" maxlength="1000"></textarea></label>
       <p id="formMsg" class="msg err" role="alert"></p>
       <div class="tool-row">
-        <button type="submit" class="btn btn-primary btn-xl">Save and continue</button>
+        <button type="submit" class="btn btn-primary btn-xl" id="formSave">Looks right: start scanning</button>
         <button type="button" id="formCancel" class="btn">Cancel</button>
       </div>
     </form>
   </main>
 
-  <!-- RECEIPT WORK VIEW -->
-  <main id="viewReceipt" class="view" hidden>
+  <!-- LOAD WORK VIEW -->
+  <main id="viewLoad" class="view" hidden>
     <section class="load-head">
       <div class="lh-grid">
+        <div><span class="lbl">Shipper &rarr; Consignee</span><strong id="hRoute"></strong></div>
+        <div><span class="lbl">PO / Bill-To Ref</span><strong id="hPo"></strong></div>
         <div><span class="lbl">BOL</span><strong id="hBol"></strong></div>
-        <div><span class="lbl">Customer</span><strong id="hCustomer"></strong></div>
-        <div><span class="lbl">Carrier / trailer</span><strong id="hCarrier"></strong></div>
-        <div><span class="lbl">PO / seal</span><strong id="hPo"></strong></div>
+        <div><span class="lbl">Lot</span><strong id="hLot"></strong></div>
       </div>
       <div class="lh-stats">
         <div class="stat"><strong id="sUnits">0</strong><span id="sUnitsLbl">units</span></div>
         <div class="stat"><strong id="sPhotos">0</strong><span>photos</span></div>
-        <button id="editHeadBtn" class="btn btn-small">Edit BOL info</button>
+        <button id="editHeadBtn" class="btn btn-small">Edit load info</button>
       </div>
     </section>
+    <div id="syncBanner" class="sync-banner"></div>
+    <div id="closedBanner" class="closed-banner" hidden></div>
 
-    <div id="lockedBanner" class="closed-banner" hidden>This receipt was sent to the office. It is read-only.</div>
-
-    <!-- Photos -->
-    <section class="card" id="photoCard">
-      <h3>1. BOL and document photos</h3>
-      <p class="hint">Take a clear, flat photo of each BOL page. Add damage or label photos if needed.</p>
-      <div class="photo-btns">
-        <label class="btn btn-primary" for="photoBol">Take BOL photo</label>
-        <label class="btn" for="photoOther">Damage / other photo</label>
-      </div>
-      <input id="photoBol" type="file" accept="image/*" capture="environment" hidden>
-      <input id="photoOther" type="file" accept="image/*" capture="environment" hidden>
-      <div id="photoGrid" class="photo-grid"></div>
-    </section>
-
-    <!-- Unit scan -->
-    <section class="card" id="unitCard">
-      <h3>2. Scan units</h3>
-      <p class="hint">First unit: enter Model, Product and Color once; they carry over. Then each unit: scan the VIN (model year fills in), Engine, Vehicle code, Production date. Enter skips a blank field; the last one saves the unit.</p>
+    <!-- Scan -->
+    <section class="card" id="scanCard">
+      <h3>Scan units</h3>
       <div id="scanBox" class="scan-box">
-        <div id="unitFields"></div>
-        <div id="unitPhotoRow" class="unit-photo">
-          <label class="btn" for="photoUnit" id="unitPhotoBtnLbl">Take label photo (optional)</label>
-          <input id="photoUnit" type="file" accept="image/*" capture="environment" hidden>
-          <div id="unitPhotoState" class="unit-photo-state"></div>
+        <div class="in-row">
+          <input id="scanIn" class="scan-in" autocomplete="off" spellcheck="false" autocapitalize="characters" enterkeyhint="go"
+                 placeholder="Scan item, VIN, color or qty" aria-label="Scan">
+          <button type="button" id="camBtn" class="cam-btn">Camera</button>
         </div>
-        <p id="scanMsg" class="scan-msg" role="status">Ready for the first unit.</p>
+        <div class="slots" id="slots">
+          <div class="slot" data-k="item"><span>Item</span><strong id="slItem">scan</strong><em id="slItemSub"></em></div>
+          <div class="slot" data-k="lot"><span>Lot</span><strong id="slLot"></strong><em>from load</em></div>
+          <div class="slot" data-k="vin"><span>VIN</span><strong id="slVin">scan</strong><em id="slVinSub"></em></div>
+          <div class="slot" data-k="color"><span>Color</span><strong id="slColor">scan</strong><em id="slColorSub"></em></div>
+          <div class="slot" data-k="qty"><span>Qty</span><strong id="slQty">1</strong><em id="slQtySub"></em></div>
+        </div>
+        <p id="scanMsg" class="scan-msg" role="status">Ready. Scan the item (PRODUCT NO) or the VIN.</p>
+        <div id="pickBox" class="pick-box" hidden>
+          <span>Where does <strong id="pickVal"></strong> go?</span>
+          <button class="btn btn-small" data-pick="item">Item</button>
+          <button class="btn btn-small" data-pick="vin">VIN</button>
+          <button class="btn btn-small" data-pick="color">Color</button>
+          <button class="btn btn-small" data-pick="qty">Qty</button>
+          <button class="btn btn-small" data-pick="">Ignore</button>
+        </div>
         <div class="unit-actions">
           <button id="saveUnitBtn" class="btn btn-primary">Save unit</button>
           <button id="clearUnitBtn" class="btn">Clear</button>
         </div>
       </div>
 
-      <h2 class="section-title">Units on this receipt <span class="meta" id="unitCountLbl"></span></h2>
+      <div id="bolCheck" class="bol-check" hidden></div>
+
+      <h2 class="section-title">Units on this load <span class="meta" id="unitCountLbl"></span></h2>
       <div class="table-wrap">
         <table class="pallets" id="unitTable">
-          <thead id="unitHead"></thead>
+          <thead><tr><th>#</th><th>VIN &middot; item &middot; color &middot; qty</th><th></th></tr></thead>
           <tbody id="unitBody"></tbody>
         </table>
       </div>
-      <div class="actions">
-        <button id="csvBtn" class="btn btn-small">Download CSV</button>
-      </div>
+      <div id="itemSummary" class="item-summary"></div>
     </section>
 
-    <!-- Send -->
+    <!-- Photos -->
+    <section class="card" id="photoCard">
+      <h3>Photos</h3>
+      <p class="hint">BOL (each page), at least <span id="minPh">3</span> load photos, and any damage.</p>
+      <div class="photo-btns" id="photoBtns">
+        <label class="btn" for="phBol">BOL page</label>
+        <label class="btn btn-primary" for="phLoad">Load photo</label>
+        <label class="btn btn-danger" for="phDamage">Damage</label>
+      </div>
+      <input id="phBol" type="file" accept="image/*" capture="environment" hidden>
+      <input id="phLoad" type="file" accept="image/*" capture="environment" hidden>
+      <input id="phDamage" type="file" accept="image/*" capture="environment" hidden>
+      <div id="photoGrid" class="photo-grid"></div>
+    </section>
+
+    <!-- Close -->
     <section class="card send-card" id="sendCard">
-      <h3>3. Send to office</h3>
+      <h3>Close load and send to office</h3>
       <ul id="checklist" class="checklist"></ul>
-      <button id="sendBtn" class="btn btn-primary btn-xl">Send to office</button>
+      <button id="closeBtn" class="btn btn-primary btn-xl">Close load and send</button>
       <div id="sendResult"></div>
       <div class="actions">
-        <button id="deleteBtn" class="btn btn-danger btn-small">Delete receipt</button>
+        <button id="pdfBtn" class="btn btn-small">View PDF</button>
+        <button id="csvBtn" class="btn btn-small">Download CSV</button>
+        <button id="reopenBtn" class="btn btn-small" hidden>Reopen load</button>
+        <button id="resendBtn" class="btn btn-small" hidden>Email again</button>
+        <button id="deleteBtn" class="btn btn-danger btn-small">Delete from this device</button>
       </div>
     </section>
   </main>
@@ -180,18 +221,26 @@
 
 <div id="camOverlay" class="cam-overlay" hidden>
   <div class="cam-card">
-    <div class="cam-head"><strong id="camTitle">Scan</strong><button id="camClose" class="btn btn-small">Cancel</button></div>
+    <div class="cam-head"><strong id="camTitle">Scan a barcode</strong><button id="camClose" class="btn btn-small">Done</button></div>
     <div id="camReader"></div>
-    <p class="hint" id="camHint">Hold the barcode flat and fill the box.</p>
+    <p class="hint" id="camHint">Hold one barcode flat in the box. The camera stays open for the next one.</p>
   </div>
 </div>
 
+<div id="viewer" class="viewer" hidden><img id="viewerImg" alt="Photo"><button id="viewerClose" class="btn">Close</button></div>
+
 <div id="busy" class="busy" hidden>
-  <div><span id="busyText">Sending to office...</span><div class="bar"><i id="busyBar"></i></div></div>
+  <div><span id="busyText">Working...</span><div class="bar"><i id="busyBar"></i></div></div>
 </div>
 
 <script src="vendor/html5-qrcode.min.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="vendor/JsBarcode.all.min.js"></script>
+<script src="vendor/tesseract/tesseract.min.js"></script>
 <script src="config.js"></script>
+<script src="items.js"></script>
+<script src="bol.js"></script>
+<script src="packet.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

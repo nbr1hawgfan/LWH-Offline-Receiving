@@ -1,9 +1,11 @@
 /* Offline cache for LWH Offline Receiving. Bump VERSION with every deploy (must match APP_VERSION in app.js). */
-const VERSION = '1.2.0';
+const VERSION = '2.0.0';
 const CACHE = 'lwh-receiving-' + VERSION;
+const OCR = 'lwh-receiving-ocr';            // BOL text reader (~11 MB): kept across versions, filled on first use
 const ASSETS = [
-  './', 'index.html', 'app.css', 'app.js', 'config.js', 'manifest.json',
-  'vendor/html5-qrcode.min.js', 'icons/icon-192.png', 'icons/icon-512.png'
+  './', 'index.html', 'app.css', 'app.js', 'config.js', 'items.js', 'bol.js', 'packet.js', 'manifest.json',
+  'vendor/html5-qrcode.min.js', 'vendor/jspdf.umd.min.js', 'vendor/JsBarcode.all.min.js', 'vendor/tesseract/tesseract.min.js',
+  'icons/icon-192.png', 'icons/icon-512.png'
 ];
 
 self.addEventListener('install', (e) => {
@@ -13,16 +15,30 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('lwh-receiving-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('lwh-receiving-') && k !== CACHE && k !== OCR).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
-// Same-origin GETs only: cache first so the app opens with weak signal, refresh in the background.
-// Posts to Apps Script and the weather API go straight to the network.
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== location.origin) return;   // Supabase and weather go straight to the network
+
+  // Text reader files never change for a given path: cache first, forever.
+  if (url.pathname.includes('/vendor/tesseract/') && !url.pathname.endsWith('tesseract.min.js')) {
+    e.respondWith(caches.open(OCR).then(async (c) => {
+      const hit = await c.match(req.url);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res && res.ok) c.put(req.url, res.clone());
+      return res;
+    }));
+    return;
+  }
+
+  // App files: cache first so it opens with weak signal, refresh in the background.
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const hit = await cache.match(req, { ignoreSearch: true });
