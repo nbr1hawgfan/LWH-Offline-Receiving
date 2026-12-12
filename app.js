@@ -4,7 +4,7 @@
    office gets one email per load. */
 (function () {
   'use strict';
-  const APP_VERSION = '2.0.0';
+  const APP_VERSION = '2.0.1';
   const CFG = window.LWH_CONFIG;
   const $ = (id) => document.getElementById(id);
 
@@ -296,6 +296,7 @@
   function renderBolExtra() {
     const L = draft; const bits = [];
     if (L.bol_desc) bits.push('BOL shows: <strong>' + esc(L.bol_desc) + '</strong>');
+    if (L.trailer_box) bits.push('Laredo cross-dock container (ArcBest tracking only): ' + esc(L.trailer_box) + '. The trailer field uses the delivery trailer from the top line.');
     if (L.bol_items && L.bol_items.length) bits.push('Item' + (L.bol_items.length > 1 ? 's' : '') + ' on BOL: <strong>' + L.bol_items.map(esc).join(', ') + '</strong>');
     if (L.bol_vins && L.bol_vins.length) bits.push(L.bol_vins.length + ' VIN' + (L.bol_vins.length > 1 ? 's' : '') + ' listed on the BOL. Scans are checked against them.');
     $('bolExtra').innerHTML = bits.join('<br>');
@@ -340,6 +341,7 @@
       if (r.items && r.items.length) L.bol_items = r.items;
       if (r.fields.description) L.bol_desc = r.fields.description;
       if (r.fields.ship_ref) L.ship_ref = r.fields.ship_ref;
+      if (r.fields.trailer_box) L.trailer_box = r.fields.trailer_box;
       renderBolExtra();
       apptCheck();
       return n;
