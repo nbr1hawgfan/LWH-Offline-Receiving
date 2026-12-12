@@ -84,8 +84,9 @@
     if (m) f.po = 'CFM-' + toDigits(m[1]) + 'CFTTN-' + toDigits(m[2]) + '-' + toDigits(m[3]);
 
     // Order: CFM-26MX-N-CFM645237-3 or CFM-26MX-N-CFM643904S-10
-    m = flat.match(new RegExp(sp('C[FPRE]M~' + DASH + '~([0-9OIZS]{2})~M~X~[A-Z]?~' + DASH + '~N~' + DASH + '~C[FPRE]M~([0-9OQDISBZG]{6})~([A-Z])?~' + DASH + '~([0-9OQDISBZT]{1,3})(?![0-9])')));
-    if (m) f.order_no = 'CFM-' + toDigits(m[1]) + 'MX-N-CFM' + toDigits(m[2]) + (m[3] || '') + '-' + toDigits(m[4]);
+    m = flat.match(new RegExp(sp('C[FPRE]M~' + DASH + '~([0-9OIZS]{2})~M~X~[A-Z]?~' + DASH + '~N~' + DASH + '~C[FPRE]M~([0-9OQDISBZG]{6})~([A-Z5])?~' + DASH + '~([0-9OQDISBZT]{1,3})(?![0-9])')));
+    // A letter after the 6 digits (643076S-21) is often read as a 5
+    if (m) f.order_no = 'CFM-' + toDigits(m[1]) + 'MX-N-CFM' + toDigits(m[2]) + (m[3] ? (m[3] === '5' ? 'S' : m[3]) : '') + '-' + toDigits(m[4]);
 
     // BOL number
     const bolLine = lineAfter(T, /LADING\s*NU[MN]BER\s*[:;.]?/);
@@ -112,8 +113,11 @@
     else { const sl = lineAfter(T, /SEAL\s*N[O0]\.?/).match(/\b[0-9OQ]{5,10}\b/); if (sl) f.seal = toDigits(sl[0]); }
 
     // Trailer / container
-    m = T.match(/\bTRAILER\s*:\s*([A-Z0-9]{3,12})\b/) || T.match(/TRA\w{0,3}ER\s*NUMBER\s*[:;]\s*([A-Z0-9]{3,12})\b/);
+    // ArcBest prints the trailer twice: typed in the header line ("Trailer: H04879") and in the carrier box ("Trailer Number: 2086")
+    m = T.match(/\bTRAILER\s*:\s*([A-Z0-9]{3,12})\b/) || T.match(/TRA\w{0,3}ER\s*NUMBER\s*[:;]?\s*([A-Z0-9]{3,12})\b/);
     if (m) f.trailer = m[1].replace(/^([A-Z])O(?=\d)/, '$10');
+    const tb = T.match(/TRA\w{0,3}ER\s*NUMBER\s*[:;]?\s*([A-Z0-9]{3,12})\b/);
+    if (tb && f.trailer && tb[1] !== f.trailer) f.trailer_box = tb[1];
     if (!f.trailer) {
       const cl = lineAfter(T, /CONTAINER\s*N[O0]\.?/);
       const tok = (cl.match(/\b[A-Z]{1,4}[0-9OQ][0-9A-Z]{1,10}\b/g) || []).filter((x) => /\d/.test(x) || /^[A-Z]{2}O\d/.test(x));
@@ -233,7 +237,7 @@
     out.conflicts = {};
     Object.keys(first.fields).forEach((k) => {
       const a = first.fields[k], b = second.fields[k];
-      if (a && b && a !== b && k !== 'description' && k !== 'carrier' && k !== 'ship_ref') out.conflicts[k] = [a, b];
+      if (a && b && a !== b && k !== 'description' && k !== 'carrier' && k !== 'ship_ref' && k !== 'trailer_box') out.conflicts[k] = [a, b];
     });
     out.text = r1.data.text + '\n-----\n' + r2.data.text;
     step('Done', 100);
