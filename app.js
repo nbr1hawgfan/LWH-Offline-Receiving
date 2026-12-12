@@ -296,7 +296,7 @@
   function renderBolExtra() {
     const L = draft; const bits = [];
     if (L.bol_desc) bits.push('BOL shows: <strong>' + esc(L.bol_desc) + '</strong>');
-    if (L.trailer_box) bits.push('Trailer in the carrier box: <strong>' + esc(L.trailer_box) + '</strong> (the header line says ' + esc($('fTrailer').value || '-') + ')');
+    if (L.trailer_box) bits.push('Laredo cross-dock container (ArcBest tracking only): ' + esc(L.trailer_box) + '. The trailer field uses the delivery trailer from the top line.');
     if (L.bol_items && L.bol_items.length) bits.push('Item' + (L.bol_items.length > 1 ? 's' : '') + ' on BOL: <strong>' + L.bol_items.map(esc).join(', ') + '</strong>');
     if (L.bol_vins && L.bol_vins.length) bits.push(L.bol_vins.length + ' VIN' + (L.bol_vins.length > 1 ? 's' : '') + ' listed on the BOL. Scans are checked against them.');
     $('bolExtra').innerHTML = bits.join('<br>');

@@ -113,7 +113,8 @@
     else { const sl = lineAfter(T, /SEAL\s*N[O0]\.?/).match(/\b[0-9OQ]{5,10}\b/); if (sl) f.seal = toDigits(sl[0]); }
 
     // Trailer / container
-    // ArcBest prints the trailer twice: typed in the header line ("Trailer: H04879") and in the carrier box ("Trailer Number: 2086")
+    // ArcBest BOL: the typed top line ("Seal: 0678490 Trailer: 2437009PLA") is the trailer and seal delivered to us.
+    // "Trailer Number" in the carrier box is the Laredo cross-dock container, for ArcBest tracking only.
     m = T.match(/\bTRAILER\s*:\s*([A-Z0-9]{3,12})\b/) || T.match(/TRA\w{0,3}ER\s*NUMBER\s*[:;]?\s*([A-Z0-9]{3,12})\b/);
     if (m) f.trailer = m[1].replace(/^([A-Z])O(?=\d)/, '$10');
     const tb = T.match(/TRA\w{0,3}ER\s*NUMBER\s*[:;]?\s*([A-Z0-9]{3,12})\b/);
