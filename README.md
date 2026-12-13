@@ -1,4 +1,4 @@
-# LWH Offline Receiving (v2.0.2)
+# LWH Offline Receiving (v2.0.3)
 
 Inbound receiving for a site with phone data only (Zero Street to start). Built for CFMOTO units shipped to ArcBest.
 Everything is saved on the phone first, synced to Supabase (LWH Companion) whenever there is signal, and each closed
@@ -17,7 +17,7 @@ load is emailed to the office with a PDF that has a barcode for every field the 
    - Yellow = read from the photo. Red = the two reads disagree: check the paper.
    - The PO is checked against inbound **dock appointments** (Dock Appointments app). If the photo misread a digit,
      it offers the matching appointment's PO. You can also just pick the appointment.
-   - Consignee defaults to the phone's site (`LWHZE` Zero Street / `LWHWHE` Hwy 45). Bill-to `ARCFO`. Lot = today (`12-12-26`).
+   - Consignee is Zero Street (`LWHZE`). Hwy 45 (`LWHWHE`) is a backup site: turn on "Show backup sites" in Settings to use it. Bill-to `ARCFO`. Lot = today (`12-12-26`).
 3. **Scan units** into one box, in any order: item (PRODUCT NO, `U27BZABBMUSEH`), VIN, color, qty.
    - The app knows which barcode is which. The **Vehicle code** barcode is rejected with a message.
    - VIN: 17 characters + check digit (every CFMOTO VIN on hand passes), so misreads are caught.

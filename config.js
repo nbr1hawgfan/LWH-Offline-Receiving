@@ -16,9 +16,10 @@ window.LWH_CONFIG = {
     { code: 'CFMOTO', name: 'CFMOTO Mexico (Apodaca, NL)' },
     { code: 'CWSLE', name: 'CWS Laredo, TX (ArcBest BOL)' }
   ],
+  // backup: true = hidden unless "Show backup sites" is turned on in Settings (Hwy 45 has the network and BirdsEye)
   consignees: [
     { code: 'LWHZE', name: 'Zero Street' },
-    { code: 'LWHWHE', name: '8501 State Hwy 45' }
+    { code: 'LWHWHE', name: '8501 State Hwy 45', backup: true }
   ],
   billTo: 'ARCFO',
 

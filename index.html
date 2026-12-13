@@ -67,8 +67,9 @@
 
     <section class="tools">
       <h2 class="section-title">Settings</h2>
-      <label class="field"><span>This device is at (consignee)</span>
+      <label class="field" id="siteField"><span>This device is at (consignee)</span>
         <select id="sSite" class="big"></select></label>
+      <label class="check"><input type="checkbox" id="sShowBackup"> Show backup sites (8501 State Hwy 45, if its network is down)</label>
       <label class="field"><span>Name (used only when not signed in)</span>
         <input id="sName" class="big" autocomplete="name" maxlength="60"></label>
       <label class="check"><input type="checkbox" id="sAutoColor"> Fill color from the item number (a color scan is still checked)</label>
@@ -102,7 +103,7 @@
       <div id="apptCheck" class="appt-check" hidden></div>
       <div class="grid2">
         <label class="field"><span>Shipper <span class="req">*</span></span><select id="fShipper" class="big"></select></label>
-        <label class="field"><span>Consignee <span class="req">*</span></span><select id="fConsignee" class="big"></select></label>
+        <label class="field" id="fConsigneeField"><span>Consignee <span class="req">*</span></span><select id="fConsignee" class="big"></select></label>
         <label class="field"><span>PO / Bill-To Ref <span class="req">*</span></span>
           <input id="fPo" class="big" autocapitalize="characters" spellcheck="false" placeholder="CFM-26CFTTN-000000-0"></label>
         <label class="field"><span>Order no</span>
