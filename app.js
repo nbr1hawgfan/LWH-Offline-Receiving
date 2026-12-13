@@ -4,7 +4,7 @@
    office gets one email per load. */
 (function () {
   'use strict';
-  const APP_VERSION = '2.1.0';
+  const APP_VERSION = '2.2.0';
   const CFG = window.LWH_CONFIG;
   const $ = (id) => document.getElementById(id);
 
@@ -927,31 +927,28 @@
   }
 
   // ---------- camera (stays open for several scans) ----------
-  let cam = null, camLast = '', camLastAt = 0;
+  let camOn = false, camLast = '', camLastAt = 0;
   async function openCamera() {
-    if (typeof Html5Qrcode === 'undefined') return alert('Camera scanning is not available on this device.');
     $('camOverlay').hidden = false;
-    $('camHint').textContent = 'Hold one barcode flat in the box. The camera stays open for the next one.';
-    const F = Html5QrcodeSupportedFormats;
-    cam = new Html5Qrcode('camReader', {
-      formatsToSupport: [F.CODE_128, F.CODE_39, F.CODE_93, F.QR_CODE, F.DATA_MATRIX, F.PDF_417, F.EAN_13, F.UPC_A, F.ITF],
-      experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false
-    });
+    $('camHint').textContent = 'Starting the camera...';
     try {
-      await cam.start({ facingMode: 'environment' },
-        { fps: 12, qrbox: (w, h) => ({ width: Math.floor(w * 0.92), height: Math.floor(Math.min(h, w) * 0.42) }) },
-        (text) => {
-          if (text === camLast && Date.now() - camLastAt < 2500) return;
-          camLast = text; camLastAt = Date.now();
-          handleScan(text);
-          $('camHint').innerHTML = $('scanMsg').innerHTML;
-        }, () => {});
+      const mode = await window.LWHScanner.start($('camReader'), (text) => {
+        // The camera sees the same barcode many times a second: take it once, then wait until a different
+        // barcode is read (or 8 seconds pass with the same one still in view)
+        if (text === camLast && Date.now() - camLastAt < 8000) { camLastAt = Date.now(); return; }
+        camLast = text; camLastAt = Date.now();
+        handleScan(text);
+        setTimeout(() => { $('camHint').innerHTML = $('scanMsg').innerHTML; }, 250);
+      });
+      camOn = true;
+      $('camHint').textContent = 'Fill the red box with ONE barcode, held flat, about 6-10 inches away. ' +
+        (mode === 'zxing' ? 'Turn the phone sideways for long VIN barcodes. ' : '') + 'The camera stays open for the next one.';
     } catch (e) {
-      $('camHint').textContent = 'Could not start the camera. Allow camera access in the browser settings, or type the value.';
+      $('camHint').textContent = 'Could not start the camera: ' + (e && e.name === 'NotAllowedError' ? 'allow camera access for this site in the browser settings.' : (e.message || e));
     }
   }
   async function closeCamera() {
-    if (cam) { try { await cam.stop(); } catch (e) { /* not running */ } try { cam.clear(); } catch (e) { /* ignore */ } cam = null; }
+    if (camOn) { window.LWHScanner.stop(); camOn = false; }
     $('camOverlay').hidden = true;
   }
 
@@ -1178,6 +1175,7 @@
     if (signedIn() && navigator.onLine) { api('me', {}).then(() => renderWho()).catch(() => {}); refreshMaster().then(syncLine); }
     setInterval(() => { if (navigator.onLine) syncAll(); }, 30000);
     setTimeout(warmOcr, 4000);
+    setTimeout(() => window.LWHScanner && window.LWHScanner.warm(), 2500);
   }
   start();
 

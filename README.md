@@ -1,4 +1,4 @@
-# LWH Offline Receiving (v2.1.0)
+# LWH Offline Receiving (v2.2.0)
 
 Inbound receiving for a site with phone data only (Zero Street to start). Built for CFMOTO units shipped to ArcBest.
 Everything is saved on the phone first, synced to Supabase (LWH Companion) whenever there is signal, and each closed
@@ -64,4 +64,4 @@ load is emailed to the office with a PDF that has a barcode for every field the 
 v1 receipts stay in the phone's storage untouched; v2 uses a new store.
 
 ## Libraries (bundled in `vendor/`)
-Tesseract.js 5.1.1 + core + English data (Apache-2.0), jsPDF 4.2.1 (MIT), JsBarcode 3.12.3 (MIT), html5-qrcode 2.3.8 (Apache-2.0).
+Tesseract.js 5.1.1 + core + English data (Apache-2.0), jsPDF 4.2.1 (MIT), JsBarcode 3.12.3 (MIT), zxing-wasm 3.1.9 (ZXing-C++, Apache-2.0).
