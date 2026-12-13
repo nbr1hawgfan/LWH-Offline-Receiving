@@ -1,9 +1,10 @@
 /*===========================================================
-  OFFLINE RECEIVING — backend for the LWH Offline Receiving PWA (v2.0.0)
+  OFFLINE RECEIVING — backend for the LWH Offline Receiving PWA (v2.1.0)
   The phone saves everything on the device first and calls this when it has signal.
 
   POST JSON { action, token?, ... }
     login   { emp_id, pin }          Toolkit sign-in (same employee ID + PTO PIN) -> { ok, token, name, emp_id }
+    guest_login { name, code }       ArcBest / temporary crew: crew code from rcv_settings.guest_code, open until guest_until
     me / logout
     setup                            -> { ok, items, vins (already received), appts (inbound dock appointments), ships, email_to }
     sync    { load, lines }          save the load + its full set of lines -> { ok, warnings, status, email_status }
@@ -45,9 +46,20 @@ async function rpc(fn: string, args: Record<string, unknown>) {
   return data;
 }
 
-type Me = { emp_id: number; name: string };
+type Me = { emp_id: number; name: string; guest?: boolean };
+async function sha(t: string) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 async function who(token: string): Promise<Me | null> {
   if (token.length < 20) return null;
+  if (token.startsWith("g_")) {   // ArcBest / guest crew sign-in (crew code + name), only while rcv_settings.guest_until has not passed
+    const { data: g } = await db.from("rcv_guest_sessions").select("name, expires_at").eq("token_hash", await sha(token)).maybeSingle();
+    if (!g || Date.parse(g.expires_at) < Date.now()) return null;
+    const { data: s } = await db.from("rcv_settings").select("guest_until").eq("id", 1).maybeSingle();
+    if (!s?.guest_until || new Date(s.guest_until + "T23:59:59-06:00").getTime() < Date.now()) return null;
+    return { emp_id: 0, name: g.name, guest: true };
+  }
   const emp = await rpc("whm_session_emp", { p_token: token });
   if (!emp) return null;
   const { data } = await db.from("emp_employees").select("emp_id, full_name, first_name").eq("emp_id", emp).maybeSingle();
@@ -56,9 +68,8 @@ async function who(token: string): Promise<Me | null> {
 
 // Keep a phone that is in daily use signed in (Toolkit sessions last 30 days).
 async function touch(token: string) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-  const hash = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  await db.from("emp_sessions").update({ expires_at: new Date(Date.now() + 30 * 86400000).toISOString() }).eq("token_hash", hash);
+  if (token.startsWith("g_")) return;
+  await db.from("emp_sessions").update({ expires_at: new Date(Date.now() + 30 * 86400000).toISOString() }).eq("token_hash", await sha(token));
 }
 
 function csvCell(v: unknown) { const s = String(v ?? ""); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
@@ -81,12 +92,31 @@ Deno.serve(async (req) => {
       return json({ ok: true, token: r.token, emp_id: id, name: me?.name || "" }, origin);
     }
 
+    if (action === "guest_login") {
+      const name = str(b.name, 60).replace(/\s+/g, " ").trim();
+      const code = str(b.code, 20).trim();
+      if (name.length < 2) return json({ ok: false, message: "Enter your first and last name." }, origin);
+      const { data: s } = await db.from("rcv_settings").select("guest_code, guest_until").eq("id", 1).maybeSingle();
+      const until = s?.guest_until ? new Date(s.guest_until + "T23:59:59-06:00").getTime() : 0;
+      if (!s?.guest_code || until < Date.now()) return json({ ok: false, message: "Crew sign-in is turned off. Ask the LWH manager." }, origin);
+      if (code !== s.guest_code) return json({ ok: false, message: "That crew code is not right." }, origin);
+      const tok = "g_" + [...crypto.getRandomValues(new Uint8Array(32))].map((x) => x.toString(16).padStart(2, "0")).join("");
+      const label = name + " (crew)";
+      const ins = await db.from("rcv_guest_sessions").insert({ token_hash: await sha(tok), name: label, expires_at: new Date(until).toISOString() });
+      if (ins.error) throw ins.error;
+      return json({ ok: true, token: tok, emp_id: 0, name: label, guest: true }, origin);
+    }
+
     const token = str(b.token, 200);
     const me = await who(token);
     if (!me) return json({ ok: false, error: "signed_out", message: "Please sign in again." }, origin);
 
     if (action === "me") { await touch(token); return json({ ok: true, ...me }, origin); }
-    if (action === "logout") { await rpc("emp_logout", { p_token: token }).catch(() => null); return json({ ok: true }, origin); }
+    if (action === "logout") {
+      if (me.guest) await db.from("rcv_guest_sessions").delete().eq("token_hash", await sha(token));
+      else await rpc("emp_logout", { p_token: token }).catch(() => null);
+      return json({ ok: true }, origin);
+    }
 
     if (action === "setup") {
       await touch(token);

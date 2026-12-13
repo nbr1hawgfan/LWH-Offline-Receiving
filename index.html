@@ -49,6 +49,16 @@
         <button id="siBtn" class="btn btn-primary">Sign in</button>
         <button id="siOffline" class="btn">No signal: start without signing in</button>
       </div>
+      <div class="crew-box">
+        <h3>ArcBest crew or other helpers</h3>
+        <p class="hint">No LWH employee ID? Use your name and the crew code the LWH manager gives you.</p>
+        <div class="grid2">
+          <label class="field"><span>First and last name</span><input id="gName" class="big" autocomplete="name" maxlength="60"></label>
+          <label class="field"><span>Crew code</span><input id="gCode" class="big" type="password" inputmode="numeric" maxlength="12"></label>
+        </div>
+        <p id="gMsg" class="msg err" role="alert"></p>
+        <button id="gBtn" class="btn btn-primary">Sign in as crew</button>
+      </div>
     </section>
 
     <div id="whoBar" class="who-bar" hidden>

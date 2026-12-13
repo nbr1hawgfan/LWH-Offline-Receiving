@@ -1,4 +1,4 @@
-# LWH Offline Receiving (v2.0.3)
+# LWH Offline Receiving (v2.1.0)
 
 Inbound receiving for a site with phone data only (Zero Street to start). Built for CFMOTO units shipped to ArcBest.
 Everything is saved on the phone first, synced to Supabase (LWH Companion) whenever there is signal, and each closed
@@ -10,6 +10,9 @@ load is emailed to the office with a PDF that has a barcode for every field the 
 
 ## On the floor
 1. **Sign in** once with employee ID + the PTO / time off PIN (same as the Toolkit). The phone stays signed in.
+   ArcBest crew / helpers with no LWH employee ID: first and last name + the **crew code** (Supabase `rcv_settings.guest_code`,
+   works until `guest_until`; loads show "Name (crew)"). Change it: `update rcv_settings set guest_code = '123456', guest_until = '2027-01-15' where id = 1;`
+   Turn it off: `update rcv_settings set guest_until = null where id = 1;` (crew phones are signed out on their next sync).
    No signal at all? "Start without signing in" works; loads wait on the phone until someone signs in.
 2. **New load: take photo of the BOL.** The phone reads the BOL itself (no signal needed) and fills in:
    shipper (CFMOTO Mexico BOL = `CFMOTO`, ArcBest BOL from Laredo = `CWSLE`), PO / Bill-To Ref, order no, BOL no,
