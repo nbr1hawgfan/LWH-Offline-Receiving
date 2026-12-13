@@ -4,7 +4,7 @@
    office gets one email per load. */
 (function () {
   'use strict';
-  const APP_VERSION = '2.0.2';
+  const APP_VERSION = '2.0.3';
   const CFG = window.LWH_CONFIG;
   const $ = (id) => document.getElementById(id);
 
@@ -31,7 +31,9 @@
   if (!settings.device) settings.device = uid();
   if (settings.autoColor == null) settings.autoColor = true;
   if (settings.site === 'LWHZER') settings.site = 'LWHZE';   // Zero Street code changed (Dec 2026)
-  if (!settings.site || !CFG.consignees.some((c) => c.code === settings.site)) settings.site = CFG.consignees[0].code;
+  // Sites people can pick: backup sites only when turned on in Settings
+  const sites = () => CFG.consignees.filter((c) => !c.backup || settings.showBackup);
+  if (!settings.site || !sites().some((c) => c.code === settings.site)) settings.site = sites()[0].code;
   const saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (e) { /* full */ } };
   saveSettings();
   const signedIn = () => !!settings.token;
@@ -215,7 +217,9 @@
     show('home');
     renderWho();
     $('sName').value = settings.localName || '';
-    $('sSite').innerHTML = CFG.consignees.map((c) => '<option value="' + c.code + '"' + (c.code === settings.site ? ' selected' : '') + '>' + esc(c.name + ' (' + c.code + ')') + '</option>').join('');
+    $('siteField').hidden = sites().length < 2;
+    $('sShowBackup').checked = !!settings.showBackup;
+    $('sSite').innerHTML = sites().map((c) => '<option value="' + c.code + '"' + (c.code === settings.site ? ' selected' : '') + '>' + esc(c.name + ' (' + c.code + ')') + '</option>').join('');
     $('sAutoColor').checked = !!settings.autoColor;
     $('sAskQty').checked = !!settings.askQty;
     const list = $('loadList');
@@ -278,7 +282,10 @@
 
   function fillSelects() {
     $('fShipper').innerHTML = '<option value="">Pick shipper</option>' + CFG.shippers.map((s) => '<option value="' + s.code + '">' + esc(s.code + ' - ' + s.name) + '</option>').join('');
-    $('fConsignee').innerHTML = CFG.consignees.map((s) => '<option value="' + s.code + '">' + esc(s.code + ' - ' + s.name) + '</option>').join('');
+    const list = sites().slice();
+    if (draft && draft.consignee && !list.some((c) => c.code === draft.consignee)) list.push(CFG.consignees.find((c) => c.code === draft.consignee) || { code: draft.consignee, name: draft.consignee });
+    $('fConsigneeField').hidden = list.length < 2;
+    $('fConsignee').innerHTML = list.map((s) => '<option value="' + s.code + '">' + esc(s.code + ' - ' + s.name) + '</option>').join('');
   }
   function openForm(L, isEdit) {
     editing = !!isEdit;
@@ -1086,11 +1093,13 @@
     updatePills(); renderHome();
   });
   $('saveSettingsBtn').addEventListener('click', () => {
+    settings.showBackup = $('sShowBackup').checked;
     settings.site = $('sSite').value;
+    if (!sites().some((c) => c.code === settings.site)) settings.site = sites()[0].code;
     settings.localName = $('sName').value.trim();
     settings.autoColor = $('sAutoColor').checked;
     settings.askQty = $('sAskQty').checked;
-    saveSettings(); renderWho();
+    saveSettings(); renderHome();
     $('settingsMsg').textContent = 'Saved.';
   });
   $('syncNowBtn').addEventListener('click', async () => {
