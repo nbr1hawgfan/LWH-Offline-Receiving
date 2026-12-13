@@ -1,10 +1,10 @@
 /* Offline cache for LWH Offline Receiving. Bump VERSION with every deploy (must match APP_VERSION in app.js). */
-const VERSION = '2.1.0';
+const VERSION = '2.2.0';
 const CACHE = 'lwh-receiving-' + VERSION;
 const OCR = 'lwh-receiving-ocr';            // BOL text reader (~11 MB): kept across versions, filled on first use
 const ASSETS = [
   './', 'index.html', 'app.css', 'app.js', 'config.js', 'items.js', 'bol.js', 'packet.js', 'manifest.json',
-  'vendor/html5-qrcode.min.js', 'vendor/jspdf.umd.min.js', 'vendor/JsBarcode.all.min.js', 'vendor/tesseract/tesseract.min.js',
+  'scanner.js', 'vendor/zxing/zxing-reader.js', 'vendor/zxing/zxing_reader.wasm', 'vendor/jspdf.umd.min.js', 'vendor/JsBarcode.all.min.js', 'vendor/tesseract/tesseract.min.js',
   'icons/icon-192.png', 'icons/icon-512.png'
 ];
 
