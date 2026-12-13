@@ -4,7 +4,7 @@
    office gets one email per load. */
 (function () {
   'use strict';
-  const APP_VERSION = '2.2.1';
+  const APP_VERSION = '2.2.2';
   const CFG = window.LWH_CONFIG;
   const $ = (id) => document.getElementById(id);
 

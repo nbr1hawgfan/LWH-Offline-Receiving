@@ -1,4 +1,4 @@
-# LWH Offline Receiving (v2.2.1)
+# LWH Offline Receiving (v2.2.2)
 
 Inbound receiving for a site with phone data only (Zero Street to start). Built for CFMOTO units shipped to ArcBest.
 Everything is saved on the phone first, synced to Supabase (LWH Companion) whenever there is signal, and each closed
