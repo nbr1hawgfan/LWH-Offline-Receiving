@@ -309,3 +309,4 @@ input.ocr-conflict, select.ocr-conflict { background: var(--bad-tint); border-co
 .appt-check.ok { background: var(--ok-tint); border-left-color: var(--ok); color: var(--ok); font-weight: 700; }
 .appt-check.warn { background: #fff6d6; border-left-color: #a36b00; color: #5c3b00; }
 .appt-check .btn { margin-right: 6px; }
+.crew-box { margin-top: 18px; padding-top: 14px; border-top: 3px solid var(--line); }

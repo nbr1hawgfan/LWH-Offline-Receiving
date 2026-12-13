@@ -4,7 +4,7 @@
    office gets one email per load. */
 (function () {
   'use strict';
-  const APP_VERSION = '2.0.3';
+  const APP_VERSION = '2.1.0';
   const CFG = window.LWH_CONFIG;
   const $ = (id) => document.getElementById(id);
 
@@ -189,6 +189,22 @@
       await refreshMaster();
       kick(0);
     } catch (e) { $('siMsg').textContent = e.message + ' Sign in once you have signal, or start without signing in.'; }
+  }
+  async function guestSignIn() {
+    const name = $('gName').value.trim().replace(/\s+/g, ' '), code = $('gCode').value.trim();
+    if (name.length < 2 || !name.includes(' ')) { $('gMsg').textContent = 'Enter your first and last name.'; return; }
+    if (!code) { $('gMsg').textContent = 'Enter the crew code.'; return; }
+    $('gMsg').textContent = 'Signing in...';
+    try {
+      const r = await api('guest_login', { name, code });
+      if (!r.ok) { $('gMsg').textContent = r.message || 'Not recognized.'; beep(false); return; }
+      settings.token = r.token; settings.emp_id = null; settings.name = r.name; settings.offlineOk = false; saveSettings();
+      $('gCode').value = ''; $('gMsg').textContent = '';
+      beep(true);
+      renderWho();
+      await refreshMaster();
+      kick(0);
+    } catch (e) { $('gMsg').textContent = e.message + ' Sign in once you have signal, or start without signing in.'; }
   }
   async function refreshMaster() {
     if (!signedIn() || !navigator.onLine) return;
@@ -995,6 +1011,8 @@
   $('backBtn').addEventListener('click', () => { ocrRun++; renderHome(); });
   $('siBtn').addEventListener('click', signIn);
   $('siPin').addEventListener('keydown', (e) => { if (e.key === 'Enter') signIn(); });
+  $('gBtn').addEventListener('click', guestSignIn);
+  $('gCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') guestSignIn(); });
   $('siOffline').addEventListener('click', () => {
     const n = (prompt('Your name (for the load records):', settings.localName || '') || '').trim();
     if (!n) return;
