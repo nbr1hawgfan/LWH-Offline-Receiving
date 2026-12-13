@@ -89,12 +89,19 @@
     if (m) f.order_no = 'CFM-' + toDigits(m[1]) + 'MX-N-CFM' + toDigits(m[2]) + (m[3] ? (m[3] === '5' ? 'S' : m[3]) : '') + '-' + toDigits(m[4]);
 
     // BOL number
-    const bolLine = lineAfter(T, /LADING\s*NU[MN]BER\s*[:;.]?/);
+    const bolLine = lineAfter(T, /LADING\s*NU[A-Z]{0,4}\s*[:;.]?/);
     if (bolLine) {
       const arc = bolLine.replace(/\s+/g, '').match(/A[RP]C([0-9OQDILT|]{6})A[RP]/);
       const ld = bolLine.match(/\b([A-Z]{2})\s*([0-9OQDILSB]{6,9})\b/);
       if (arc) f.bol_no = 'ARC' + toDigits(arc[1]) + 'AR';
       else if (ld) f.bol_no = ld[1] + toDigits(ld[2]);
+    }
+    // Label misread: look for the number itself (CFMOTO: ARC######AR, ArcBest: LD#######)
+    if (!f.bol_no) {
+      const arc = flat.match(/\bA[RP]C\s*([0-9OQDILT|]{6})\s*A[RP]\b/);
+      const ld = flat.match(/\bLD\s*([0-9OQDILSB]{7})\b/);
+      if (type !== 'CWS' && arc) f.bol_no = 'ARC' + toDigits(arc[1]) + 'AR';
+      else if (type !== 'CFMOTO' && ld) f.bol_no = 'LD' + toDigits(ld[1]);
     }
 
     // Units on the BOL
@@ -103,7 +110,7 @@
       const nums = pcs ? pcs[1].match(/\b\d{1,3}\b/g) : null;
       if (nums) f.expected_pcs = nums[nums.length - 1];
     } else {
-      m = T.match(/GRAND\s*TOTAL\W{0,6}(\d{1,3})\b/);
+      m = T.match(/GRAND\s*TOTAL[^\S\n]*[^\w\n]{0,6}[^\S\n]*[xX]?(\d{1,3})\b/);
       if (m) f.expected_pcs = m[1];
     }
 
