@@ -1,4 +1,4 @@
-# LWH Offline Receiving (v2.2.2)
+# LWH Offline Receiving (v2.3.0)
 
 Inbound receiving for a site with phone data only (Zero Street to start). Built for CFMOTO units shipped to ArcBest.
 Everything is saved on the phone first, synced to Supabase (LWH Companion) whenever there is signal, and each closed
@@ -21,15 +21,14 @@ load is emailed to the office with a PDF that has a barcode for every field the 
    - The PO is checked against inbound **dock appointments** (Dock Appointments app). If the photo misread a digit,
      it offers the matching appointment's PO. You can also just pick the appointment.
    - Consignee is Zero Street (`LWHZE`). Hwy 45 (`LWHWHE`) is a backup site: turn on "Show backup sites" in Settings to use it. Bill-to `ARCFO`. Lot = today (`12-12-26`).
-3. **Scan units** into one box, in any order: item (PRODUCT NO, `U27BZABBMUSEH`), VIN, color, qty.
-   - The app knows which barcode is which. The **Vehicle code** barcode is rejected with a message.
-   - VIN: 17 characters + check digit (every CFMOTO VIN on hand passes), so misreads are caught.
-   - Color fills from the item number (the item list says the color). A color scan is still checked against it,
-     and a color or qty scanned right after a unit saves is checked / applied to that unit, so the old habit works.
-   - Qty is 1 for units. Items that are not units (accessories later) ask for qty.
-   - Blocks a VIN already on this load. Warns (with "Receive anyway") for a VIN on another load, already in
-     BirdsEye inventory, or not on the BOL's VIN list.
-   - Counts against pcs on the BOL as you go.
+3. **Scan units** (opens by itself after the BOL is saved): a full-screen scanner walks through
+   **1 Item → 2 VIN → 3 Color** for each unit, then saves it and starts the next one. The camera stays open.
+   - Point at the whole unit label: the item and VIN barcodes are usually read together, so most units are
+     *label, then color sheet*. The label's vehicle code is ignored.
+   - The color barcode is always scanned (BirdsEye needs it) and must match the item number's color.
+   - VIN: 17 characters + check digit. Duplicate VINs (this load, other loads, BirdsEye inventory) and VINs not on the
+     ArcBest BOL list are flagged. Qty is 1 for units; non-unit items ask for qty.
+   - Bluetooth / USB scanners work with the camera on or off. "Type it instead" for a label that won't scan.
 4. **Photos:** BOL page(s), at least 3 load photos (company rule), damage (asks what is damaged).
 5. **Close load and send:** builds the PDF on the phone, syncs, and emails the office. Read-only after that.
 

@@ -8,7 +8,7 @@
   const FORMATS_NATIVE = ['code_128', 'code_39', 'code_93', 'qr_code', 'data_matrix', 'itf', 'ean_13', 'upc_a'];
   const FORMATS_ZX = ['Code128', 'Code39', 'Code93', 'QRCode', 'DataMatrix', 'ITF', 'EAN13', 'UPCA'];
 
-  let stream = null, video = null, timer = null, busy = false, detector = null, zxReady = null, onCode = null, box = null;
+  let stream = null, video = null, timer = null, busy = false, detector = null, zxReady = null, onCode = null, box = null, multi = false;
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
@@ -32,8 +32,9 @@
   }
 
   // The guide box: 92% of the width, a band in the middle (wide for VINs)
+  // multi: a taller box so a whole unit label (item + VIN barcodes) fits
   function band(vw, vh) {
-    const w = Math.round(vw * 0.92), h = Math.round(Math.min(vh * 0.36, vw * 0.36));
+    const w = Math.round(vw * 0.92), h = Math.round(multi ? Math.min(vh * 0.7, vw * 0.75) : Math.min(vh * 0.36, vw * 0.36));
     return { x: Math.round((vw - w) / 2), y: Math.round((vh - h) / 2), w, h };
   }
 
@@ -45,23 +46,25 @@
       const b = band(vw, vh);
       canvas.width = b.w; canvas.height = b.h;
       ctx.drawImage(video, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h);
-      let text = '';
+      let texts = [];
       if (detector) {
         const r = await detector.detect(canvas);
-        if (r && r.length) text = r[0].rawValue;
+        texts = (r || []).map((x) => x.rawValue).filter(Boolean);
       } else {
         await zx();
         const img = ctx.getImageData(0, 0, b.w, b.h);
-        const r = await window.ZXingWASM.readBarcodes(img, { formats: FORMATS_ZX, tryHarder: true, tryRotate: true, maxNumberOfSymbols: 1 });
-        if (r && r.length && r[0].isValid) text = r[0].text;
+        const r = await window.ZXingWASM.readBarcodes(img, { formats: FORMATS_ZX, tryHarder: true, tryRotate: true, maxNumberOfSymbols: multi ? 4 : 1 });
+        texts = (r || []).filter((x) => x.isValid).map((x) => x.text);
       }
-      if (text && onCode) onCode(text);
+      if (!multi) texts = texts.slice(0, 1);
+      if (texts.length && onCode) onCode([...new Set(texts)]);
     } catch (e) { /* keep trying */ }
     busy = false;
   }
 
-  async function start(el, cb) {
-    onCode = cb; box = el;
+  // cb receives an array of the barcodes read in one frame
+  async function start(el, cb, opts) {
+    onCode = cb; box = el; multi = !!(opts && opts.multi);
     detector = await nativeDetector();
     if (!detector) zx().catch(() => {});
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('This browser cannot use the camera.');
@@ -86,7 +89,7 @@
     await video.play().catch(() => {});
     placeGuide();
     tools(track);
-    timer = setInterval(tick, detector ? 150 : 220);
+    timer = setInterval(tick, detector ? 150 : (multi ? 280 : 220));
     return detector ? 'native' : 'zxing';
   }
 
