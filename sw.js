@@ -1,5 +1,5 @@
 /* Offline cache for LWH Offline Receiving. Bump VERSION with every deploy (must match APP_VERSION in app.js). */
-const VERSION = '2.2.2';
+const VERSION = '2.3.0';
 const CACHE = 'lwh-receiving-' + VERSION;
 const OCR = 'lwh-receiving-ocr';            // BOL text reader (~11 MB): kept across versions, filled on first use
 const ASSETS = [

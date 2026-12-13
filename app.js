@@ -4,7 +4,7 @@
    office gets one email per load. */
 (function () {
   'use strict';
-  const APP_VERSION = '2.2.2';
+  const APP_VERSION = '2.3.0';
   const CFG = window.LWH_CONFIG;
   const $ = (id) => document.getElementById(id);
 
@@ -135,7 +135,7 @@
     if (navigator.vibrate) navigator.vibrate(ok ? 40 : warn ? [60, 40, 60] : [120, 60, 120]);
   }
   function flash(ok) {
-    const b = $('scanBox');
+    const b = $('guide');
     b.classList.remove('flash-ok', 'flash-err'); void b.offsetWidth;
     b.classList.add(ok ? 'flash-ok' : 'flash-err');
   }
@@ -229,7 +229,7 @@
     return { cls: 'open', text: 'Open' };
   }
   function renderHome() {
-    current = null; closeCamera();
+    current = null; if (guideOn) closeGuide();
     show('home');
     renderWho();
     $('sName').value = settings.localName || '';
@@ -456,10 +456,12 @@
     Object.assign(L, v);
     L.arrived_on = lotToIso(L.lot) || L.arrived_on;
     if (lotChanged && L.lines.length && confirm('Change the lot on all ' + L.lines.length + ' units to ' + L.lot + '?')) L.lines.forEach((l) => { l.lot = L.lot; });
-    if (!editing) loads.push(L);
+    const isNew = !editing;
+    if (isNew) loads.push(L);
     ocrRun++;
     await persist(L);
     openLoad(L);
+    if (isNew) openGuide();   // straight from the BOL into scanning
   }
 
   // ---------- LOAD VIEW ----------
@@ -473,7 +475,7 @@
     show('load');
     renderLoad();
     scanMsg('Ready. Scan the item (PRODUCT NO) or the VIN.', '');
-    if (!locked()) setTimeout(() => $('scanIn').focus(), 50);
+
   }
   function renderLoad() {
     const L = current;
@@ -482,17 +484,13 @@
     $('hBol').textContent = L.bol_no || '-';
     $('hLot').textContent = L.lot;
     const qty = L.lines.reduce((s, l) => s + (Number(l.qty) || 0), 0);
-    $('sUnits').textContent = qty;
-    $('sUnitsLbl').textContent = L.expected_pcs ? 'of ' + L.expected_pcs + ' on BOL' : 'units';
-    $('sPhotos').textContent = L.photos.length;
+    $('sPhotos').textContent = '(' + L.photos.length + ')';
     const lk = locked();
-    $('editHeadBtn').hidden = lk;
-    $('scanBox').hidden = lk;
-    $('photoBtns').hidden = lk;
+    document.querySelectorAll('#steps [data-open]').forEach((b) => { b.hidden = lk; });
     $('closedBanner').hidden = !lk;
     $('closedBanner').textContent = lk ? 'Closed ' + fmtDate(L.closed_at) + ' by ' + (L.closed_by || '') + '. Read-only.' : '';
     $('minPh').textContent = CFG.minLoadPhotos;
-    renderSlots(); renderUnits(); renderBolCheck(); renderPhotos(); renderSend(); renderSyncBanner();
+    renderSlots(); renderUnits(); renderBolCheck(); renderPhotos(); renderSend(); renderSyncBanner(); renderSteps();
   }
   function renderSyncBanner() {
     const L = current, s = L.sync || {};
@@ -504,13 +502,115 @@
     else if (s.dirty || !s.synced || pend) { t = 'Saved on this device. Syncing' + (pend ? ' (' + pend + ' photo' + (pend > 1 ? 's' : '') + ' to upload)' : '') + '...'; }
     else { t = 'Synced to Supabase ' + fmtTime(s.at) + '.'; cls = 'ok'; }
     const w = (s.warnings || []);
-    $('syncBanner').className = 'sync-banner ' + cls;
+    $('syncBanner').className = 'sync-line ' + cls;
     $('syncBanner').innerHTML = esc(t) + (w.length ? '<div class="warn-list">' + w.map((x) => '<div>' + esc(warnText(x)) + '</div>').join('') + '</div>' : '');
   }
   function warnText(w) {
     if (w.kind === 'other_load') return 'VIN ' + w.vin + ' is also on load ' + w.ref + (w.site ? ' at ' + w.site : '') + (w.at ? ' (' + w.at + ')' : '') + '.';
     if (w.kind === 'in_wms') return 'VIN ' + w.vin + ' is already in BirdsEye inventory (' + w.ref + ', lot ' + w.site + ').';
     return String(w.vin || '') + ' ' + String(w.kind || '');
+  }
+
+  // ---------- the 5 steps on the load screen ----------
+  function renderSteps() {
+    const L = current, lk = locked();
+    const qty = L.lines.reduce((s, l) => s + (Number(l.qty) || 0), 0);
+    const bol = L.photos.filter((p) => p.kind === 'BOL').length;
+    const lp = L.photos.filter((p) => p.kind === 'Load').length;
+    const dmg = L.photos.filter((p) => p.kind === 'Damage').length;
+    const set = (n, done, text, warn) => {
+      const el = $('st' + n);
+      el.classList.toggle('done', !!done);
+      el.classList.toggle('warn', !!warn);
+      $('st' + n + 's').textContent = text;
+    };
+    set(1, bol > 0, bol ? bol + ' page' + (bol > 1 ? 's' : '') : 'No BOL photo yet');
+    set(2, !!L.po, (L.po || 'No PO') + (L.expected_pcs ? ' | ' + L.expected_pcs + ' pcs on BOL' : ''));
+    const exp = L.expected_pcs ? +L.expected_pcs : 0;
+    set(3, exp ? qty === exp : qty > 0, qty + (exp ? ' of ' + exp : '') + ' unit' + (qty === 1 && !exp ? '' : 's') + ' scanned', exp && qty > exp);
+    set(4, lp >= CFG.minLoadPhotos, lp + ' of ' + CFG.minLoadPhotos + ' load photos' + (dmg ? ' | ' + dmg + ' damage' : ''));
+    const s = L.sync || {};
+    set(5, lk && s.emailed, lk ? (s.emailed ? 'Emailed ' + fmtTime(s.emailed_at) : 'Closed, sending...') : 'When everything above is done');
+    $('scanStartBtn').textContent = qty ? 'Keep scanning' : 'Scan units';
+  }
+
+  // ---------- guided scanner (full screen, one step at a time) ----------
+  const STEP_TEXT = {
+    item: ['Scan the ITEM', 'PRODUCT NO barcode on the unit label (starts with U27 or Z27). Pointing at the whole label can catch the VIN too.'],
+    vin: ['Scan the VIN', 'VIN barcode on the unit label (starts with LCE).'],
+    color: ['Scan the COLOR', 'From the color barcode sheet. It must match this item.'],
+    qty: ['Scan the QTY', 'Qty barcode (how many in this package).']
+  };
+  let guideOn = false, camOn = false, camWanted = true;
+  const seen = new Map();   // barcode -> last time the camera saw it (so a barcode still in view is not taken twice)
+  function renderGuide() {
+    if (!guideOn) return;
+    const m = missing();
+    const step = !cur.item ? 'item' : m.includes('VIN') ? 'vin' : m.includes('color') ? 'color' : m.includes('qty') ? 'qty' : 'item';
+    const [t, h] = STEP_TEXT[step];
+    $('gPrompt').textContent = t;
+    $('gHelp').textContent = h;
+    const showQty = cur.item && needQty(cur.item);
+    document.querySelectorAll('#gSteps span').forEach((sp) => {
+      const k = sp.dataset.s;
+      if (k === 'qty') sp.hidden = !showQty;
+      const done = k === 'item' ? !!cur.item : k === 'vin' ? !!cur.vin : k === 'color' ? !!cur.color && cur.colorSrc === 'scan' : cur.qtySet;
+      sp.classList.toggle('done', done);
+      sp.classList.toggle('now', k === step);
+    });
+    const qty = current.lines.reduce((s, l) => s + (Number(l.qty) || 0), 0);
+    $('gCount').textContent = qty;
+    $('gExp').textContent = current.expected_pcs ? ' of ' + current.expected_pcs + ' units' : ' units';
+  }
+  async function openGuide() {
+    if (!current || locked()) return;
+    guideOn = true; seen.clear();
+    $('guide').hidden = false;
+    document.body.classList.add('no-scroll');
+    renderSlots(); renderGuide();
+    scanMsg(current.lines.length ? 'Ready for the next unit.' : 'Ready. Point the camera at the unit label.', '');
+    if (camWanted) await startCam(); else bluetoothMode();
+  }
+  async function closeGuide() {
+    if (camOn) { window.LWHScanner.stop(); camOn = false; }
+    guideOn = false;
+    $('guide').hidden = true;
+    document.body.classList.remove('no-scroll');
+    if (current && !views.load.hidden) renderLoad();
+  }
+  async function startCam() {
+    $('camReader').hidden = false;
+    $('gCamToggle').textContent = 'Camera off (Bluetooth scanner)';
+    try {
+      await window.LWHScanner.start($('camReader'), onFrame, { multi: true });
+      camOn = true;
+    } catch (e) {
+      camOn = false;
+      scanMsg('Camera did not start: ' + esc(e && e.name === 'NotAllowedError' ? 'allow camera access for this site in the browser settings.' : (e.message || e)) + ' You can still use a Bluetooth scanner or type it.', 'err');
+    }
+  }
+  function bluetoothMode() {
+    if (camOn) { window.LWHScanner.stop(); camOn = false; }
+    $('camReader').hidden = true;
+    $('gCamToggle').textContent = 'Use the camera';
+    setTimeout(() => $('scanIn').focus(), 50);
+  }
+  // Everything the camera read in one frame. Several barcodes at once (item + VIN off the label) are taken in order.
+  const ORDER = { item: 0, vin: 1, color: 2, qty: 3, badvin: 4, vehicle: 5, unknown: 6 };
+  function onFrame(texts) {
+    const now = Date.now();
+    const fresh = [];
+    texts.forEach((t) => {
+      const last = seen.get(t);
+      seen.set(t, now);
+      if (!last || now - last > 1500) fresh.push(t);
+    });
+    if (!fresh.length || pending) return;
+    let list = fresh.map((t) => ({ t, c: classify(t) }));
+    // The label's vehicle code is noise when the item or VIN is in the same picture
+    if (list.length > 1) list = list.filter((x) => x.c.kind !== 'vehicle' && x.c.kind !== 'unknown');
+    list.sort((a, b) => ORDER[a.c.kind] - ORDER[b.c.kind]);
+    list.forEach((x) => handleScan(x.t));
   }
 
   // ---------- scanning ----------
@@ -526,11 +626,12 @@
     $('slLot').parentElement.classList.add('filled');
     set('slVin', c.vin, 'scan');
     $('slVinSub').textContent = c.vin && current.bol_vins.length ? (current.bol_vins.includes(c.vin) ? 'on BOL' : 'NOT on BOL list') : '';
-    set('slColor', c.color, 'scan');
-    $('slColorSub').textContent = c.color ? (c.colorSrc === 'item' ? 'from item' : 'scanned') : '';
+    set('slColor', c.colorSrc === 'scan' ? c.color : '', 'scan');
+    $('slColorSub').textContent = c.colorSrc === 'scan' ? 'scanned' : c.color ? 'expect ' + c.color : '';
     const q = c.qtySet || !needQty(c.item) ? String(c.qty) : '';
     set('slQty', q, needQty(c.item) ? 'scan' : '1');
     $('slQtySub').textContent = c.item && needQty(c.item) && !c.qtySet ? 'scan qty' : '';
+    renderGuide();
   }
   function classify(raw) {
     const spaced = String(raw || '').replace(/[\r\n\t]/g, '').trim().toUpperCase().replace(/\s+/g, ' ');
@@ -584,6 +685,8 @@
   const curEmpty = () => !cur.item && !cur.vin && !(cur.colorSrc === 'scan');
 
   function applyItem(item, unlisted) {
+    const just = lastUnitId && current.lines.find((l) => l.id === lastUnitId);
+    if (curEmpty() && just && just.item === item && Date.now() - lastUnitAt < 2500 && guideOn && camOn) return;
     const before = cur.item;
     cur.item = item;
     cur.item_desc = ITEMS.get(item) ? ITEMS.get(item).desc : '';
@@ -617,6 +720,8 @@
     return null;
   }
   function applyVin(vin, force) {
+    const just = lastUnitId && current.lines.find((l) => l.id === lastUnitId);
+    if (!cur.vin && !cur.item && just && just.vin === vin && Date.now() - lastUnitAt < 20000) return;   // the label just scanned is still in view
     if (!force) {
       const p = vinProblem(vin);
       if (p && p.block) return bad(esc(p.msg));
@@ -628,7 +733,7 @@
     }
     if (cur.vin && cur.vin !== vin && cur.item) {
       // A second VIN before the unit saved: the first unit is missing something
-      return bad('This unit already has VIN ' + esc(cur.vin) + '. ' + nextHint() + ' Or tap Clear.');
+      return bad('This unit already has VIN ' + esc(cur.vin) + '. ' + nextHint() + ' Or tap Start this unit over.');
     }
     cur.vin = vin;
     let note = '';
@@ -678,7 +783,8 @@
     const m = [];
     if (!cur.item) m.push('item');
     if (!cur.vin && (!cur.item || isUnitItem(cur.item))) m.push('VIN');
-    if (!cur.color && (!cur.item || isUnitItem(cur.item))) m.push('color');
+    // The color barcode is always scanned (BirdsEye needs it); the item number only tells us what to expect
+    if (cur.colorSrc !== 'scan' && (!cur.item || isUnitItem(cur.item))) m.push('color');
     if (cur.item && needQty(cur.item) && !cur.qtySet) m.push('qty');
     return m;
   }
@@ -777,8 +883,7 @@
   function renderSend() {
     const L = current, s = L.sync || {}, lk = locked();
     $('checklist').innerHTML = checks().map(([ok, t]) => '<li class="' + (ok ? '' : 'no') + '">' + esc(t) + '</li>').join('');
-    $('checklist').hidden = lk;
-    $('closeBtn').hidden = lk;
+    $('checklist').hidden = true;   // the 5 steps show this now; closing lists anything missing
     $('reopenBtn').hidden = !lk || !!s.emailed;
     $('resendBtn').hidden = !s.emailed;
     let html = '';
@@ -842,7 +947,7 @@
   }
   async function syncLoad(L) {
     const s = L.sync = L.sync || {};
-    const save = async () => { await persist(L, false); if (current === L && !views.load.hidden) { renderSyncBanner(); renderSend(); renderPhotos(); } };
+    const save = async () => { await persist(L, false); if (current === L && !views.load.hidden) { renderSyncBanner(); renderSend(); renderPhotos(); renderSteps(); } };
     if (s.dirty || !s.synced) {
       const rev = L.rev;
       const r = await api('sync', { load: loadPayload(L), lines: L.lines.map((l) => ({ id: l.id, n: l.n, item: l.item, item_desc: l.item_desc, lot: l.lot, vin: l.vin, color: l.color, qty: l.qty, scanned_at: l.scanned_at, scanned_by: l.scanned_by })) });
@@ -927,31 +1032,6 @@
   }
 
   // ---------- camera (stays open for several scans) ----------
-  let camOn = false, camLast = '', camLastAt = 0;
-  async function openCamera() {
-    $('camOverlay').hidden = false;
-    $('camHint').textContent = 'Starting the camera...';
-    try {
-      const mode = await window.LWHScanner.start($('camReader'), (text) => {
-        // The camera sees the same barcode many times a second: take it once, then wait until a different
-        // barcode is read (or 8 seconds pass with the same one still in view)
-        if (text === camLast && Date.now() - camLastAt < 8000) { camLastAt = Date.now(); return; }
-        camLast = text; camLastAt = Date.now();
-        handleScan(text);
-        setTimeout(() => { $('camHint').innerHTML = $('scanMsg').innerHTML; }, 250);
-      });
-      camOn = true;
-      $('camHint').textContent = 'Fill the red box with ONE barcode, held flat, about 6-10 inches away. ' +
-        (mode === 'zxing' ? 'Turn the phone sideways for long VIN barcodes. ' : '') + 'The camera stays open for the next one.';
-    } catch (e) {
-      $('camHint').textContent = 'Could not start the camera: ' + (e && e.name === 'NotAllowedError' ? 'allow camera access for this site in the browser settings.' : (e.message || e));
-    }
-  }
-  async function closeCamera() {
-    if (camOn) { window.LWHScanner.stop(); camOn = false; }
-    $('camOverlay').hidden = true;
-  }
-
   // ---------- busy overlay ----------
   let busyTimer = null;
   function busy(on, text) {
@@ -1034,16 +1114,23 @@
     const v = e.target.value; e.target.value = '';
     handleScan(v);
   });
-  $('camBtn').addEventListener('click', openCamera);
-  $('camClose').addEventListener('click', () => { closeCamera(); $('scanIn').focus(); });
+  $('scanStartBtn').addEventListener('click', openGuide);
+  $('gDone').addEventListener('click', closeGuide);
+  $('gCamToggle').addEventListener('click', () => { camWanted = !camOn; if (camOn) bluetoothMode(); else startCam(); });
+  $('gType').addEventListener('click', () => {
+    const m = missing();
+    const k = !cur.item ? 'item' : m.includes('VIN') ? 'vin' : m.includes('color') ? 'color' : 'qty';
+    const v = prompt('Type the ' + (k === 'vin' ? 'VIN' : k) + ':');
+    if (v && v.trim()) handleScan(k === 'color' ? v : v.replace(/\s+/g, ''));
+  });
   $('pickBox').addEventListener('click', (e) => {
     const b = e.target.closest('[data-pick]'); if (!b) return;
     const fn = pending; clearAsk();
     if (fn) fn(b.dataset.pick);
-    $('scanIn').focus();
+    if (!camOn) $('scanIn').focus();
   });
-  $('saveUnitBtn').addEventListener('click', () => { if (canSave()) saveUnit(); else bad('Still need: ' + missing().join(', ') + '.'); $('scanIn').focus(); });
-  $('clearUnitBtn').addEventListener('click', () => { cur = emptyCur(); clearAsk(); renderSlots(); scanMsg('Cleared. Scan the item or the VIN.', ''); $('scanIn').focus(); });
+  $('saveUnitBtn').addEventListener('click', () => { if (canSave()) saveUnit(); else bad('Still need: ' + missing().join(', ') + '.'); });
+  $('clearUnitBtn').addEventListener('click', () => { cur = emptyCur(); clearAsk(); seen.clear(); renderSlots(); scanMsg('Started over. Scan the item.', ''); if (!camOn) $('scanIn').focus(); });
   $('slots').addEventListener('click', (e) => {
     const s = e.target.closest('.slot'); if (!s || locked()) return;
     const k = s.dataset.k;
@@ -1132,12 +1219,24 @@
     try { await api('logout', {}); } catch (e) { /* offline */ }
     settings.token = ''; settings.name = ''; settings.emp_id = null; saveSettings(); renderHome();
   });
+  // Bluetooth / USB scanners type the barcode and press Enter. With the camera on there is no box to type in,
+  // so catch the keystrokes here.
+  let wedge = '', wedgeAt = 0;
+  document.addEventListener('keydown', (e) => {
+    if (!guideOn || !camOn) return;
+    if (e.target.closest && e.target.closest('input, textarea, select')) return;
+    const now = Date.now();
+    if (now - wedgeAt > 300) wedge = '';
+    wedgeAt = now;
+    if (e.key === 'Enter') { if (wedge.length >= 1) { e.preventDefault(); const v = wedge; wedge = ''; handleScan(v); } return; }
+    if (e.key.length === 1) wedge += e.key;
+  });
   window.addEventListener('online', net);
   window.addEventListener('offline', net);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); if (navigator.onLine) kick(300); } });
   // Keep the scan box focused for hardware scanners (unless typing somewhere else)
   document.addEventListener('click', (e) => {
-    if (views.load.hidden || locked() || !$('camOverlay').hidden) return;
+    if (!guideOn || camOn) return;
     if (e.target.closest('input, textarea, select, button, label, a, .slot')) return;
     $('scanIn').focus();
   });

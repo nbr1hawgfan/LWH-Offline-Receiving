@@ -82,7 +82,7 @@
       <label class="check"><input type="checkbox" id="sShowBackup"> Show backup sites (8501 State Hwy 45, if its network is down)</label>
       <label class="field"><span>Name (used only when not signed in)</span>
         <input id="sName" class="big" autocomplete="name" maxlength="60"></label>
-      <label class="check"><input type="checkbox" id="sAutoColor"> Fill color from the item number (a color scan is still checked)</label>
+      <label class="check"><input type="checkbox" id="sAutoColor"> Show the expected color from the item number (the color barcode is still scanned and checked)</label>
       <label class="check"><input type="checkbox" id="sAskQty"> Always scan Qty (otherwise Qty is 1 unless the item needs more)</label>
       <div class="tool-row">
         <button id="saveSettingsBtn" class="btn btn-primary">Save settings</button>
@@ -137,58 +137,61 @@
     </form>
   </main>
 
-  <!-- LOAD WORK VIEW -->
+  <!-- LOAD WORK VIEW: 5 steps -->
   <main id="viewLoad" class="view" hidden>
     <section class="load-head">
       <div class="lh-grid">
-        <div><span class="lbl">Shipper &rarr; Consignee</span><strong id="hRoute"></strong></div>
         <div><span class="lbl">PO / Bill-To Ref</span><strong id="hPo"></strong></div>
+        <div><span class="lbl">Shipper &rarr; Consignee</span><strong id="hRoute"></strong></div>
         <div><span class="lbl">BOL</span><strong id="hBol"></strong></div>
         <div><span class="lbl">Lot</span><strong id="hLot"></strong></div>
       </div>
-      <div class="lh-stats">
-        <div class="stat"><strong id="sUnits">0</strong><span id="sUnitsLbl">units</span></div>
-        <div class="stat"><strong id="sPhotos">0</strong><span>photos</span></div>
-        <button id="editHeadBtn" class="btn btn-small">Edit load info</button>
-      </div>
     </section>
-    <div id="syncBanner" class="sync-banner"></div>
     <div id="closedBanner" class="closed-banner" hidden></div>
 
-    <!-- Scan -->
-    <section class="card" id="scanCard">
-      <h3>Scan units</h3>
-      <div id="scanBox" class="scan-box">
-        <div class="in-row">
-          <input id="scanIn" class="scan-in" autocomplete="off" spellcheck="false" autocapitalize="characters" enterkeyhint="go"
-                 placeholder="Scan item, VIN, color or qty" aria-label="Scan">
-          <button type="button" id="camBtn" class="cam-btn">Camera</button>
-        </div>
-        <div class="slots" id="slots">
-          <div class="slot" data-k="item"><span>Item</span><strong id="slItem">scan</strong><em id="slItemSub"></em></div>
-          <div class="slot" data-k="lot"><span>Lot</span><strong id="slLot"></strong><em>from load</em></div>
-          <div class="slot" data-k="vin"><span>VIN</span><strong id="slVin">scan</strong><em id="slVinSub"></em></div>
-          <div class="slot" data-k="color"><span>Color</span><strong id="slColor">scan</strong><em id="slColorSub"></em></div>
-          <div class="slot" data-k="qty"><span>Qty</span><strong id="slQty">1</strong><em id="slQtySub"></em></div>
-        </div>
-        <p id="scanMsg" class="scan-msg" role="status">Ready. Scan the item (PRODUCT NO) or the VIN.</p>
-        <div id="pickBox" class="pick-box" hidden>
-          <span>Where does <strong id="pickVal"></strong> go?</span>
-          <button class="btn btn-small" data-pick="item">Item</button>
-          <button class="btn btn-small" data-pick="vin">VIN</button>
-          <button class="btn btn-small" data-pick="color">Color</button>
-          <button class="btn btn-small" data-pick="qty">Qty</button>
-          <button class="btn btn-small" data-pick="">Ignore</button>
-        </div>
-        <div class="unit-actions">
-          <button id="saveUnitBtn" class="btn btn-primary">Save unit</button>
-          <button id="clearUnitBtn" class="btn">Clear</button>
+    <section class="steps" id="steps">
+      <div class="step" id="st1">
+        <div class="st-n">1</div>
+        <div class="st-b"><strong>BOL photo</strong><span id="st1s"></span></div>
+        <label class="btn st-btn" for="phBol" data-open>Add BOL page</label>
+      </div>
+      <div class="step" id="st2">
+        <div class="st-n">2</div>
+        <div class="st-b"><strong>Load info</strong><span id="st2s"></span></div>
+        <button id="editHeadBtn" class="btn st-btn" data-open>Check / edit</button>
+      </div>
+      <div class="step st-main" id="st3">
+        <div class="st-n">3</div>
+        <div class="st-b"><strong>Scan units</strong><span id="st3s"></span></div>
+        <button id="scanStartBtn" class="btn btn-primary st-btn" data-open>Scan units</button>
+      </div>
+      <div class="step" id="st4">
+        <div class="st-n">4</div>
+        <div class="st-b"><strong>Load photos</strong><span id="st4s"></span></div>
+        <div class="st-btns" data-open>
+          <label class="btn st-btn" for="phLoad">Photo</label>
+          <label class="btn btn-danger st-btn" for="phDamage">Damage</label>
         </div>
       </div>
+      <div class="step" id="st5">
+        <div class="st-n">5</div>
+        <div class="st-b"><strong>Close and send</strong><span id="st5s"></span></div>
+        <button id="closeBtn" class="btn btn-primary st-btn" data-open>Close and send</button>
+      </div>
+    </section>
+    <input id="phBol" type="file" accept="image/*" capture="environment" hidden>
+    <input id="phLoad" type="file" accept="image/*" capture="environment" hidden>
+    <input id="phDamage" type="file" accept="image/*" capture="environment" hidden>
+    <p id="syncBanner" class="sync-line"></p>
 
+    <section class="card" id="sendCard">
+      <ul id="checklist" class="checklist"></ul>
+      <div id="sendResult"></div>
+    </section>
+
+    <details class="card more" id="unitsBox" open>
+      <summary>Units on this load <span class="meta" id="unitCountLbl"></span></summary>
       <div id="bolCheck" class="bol-check" hidden></div>
-
-      <h2 class="section-title">Units on this load <span class="meta" id="unitCountLbl"></span></h2>
       <div class="table-wrap">
         <table class="pallets" id="unitTable">
           <thead><tr><th>#</th><th>VIN &middot; item &middot; color &middot; qty</th><th></th></tr></thead>
@@ -196,29 +199,16 @@
         </table>
       </div>
       <div id="itemSummary" class="item-summary"></div>
-    </section>
+    </details>
 
-    <!-- Photos -->
-    <section class="card" id="photoCard">
-      <h3>Photos</h3>
-      <p class="hint">BOL (each page), at least <span id="minPh">3</span> load photos, and any damage.</p>
-      <div class="photo-btns" id="photoBtns">
-        <label class="btn" for="phBol">BOL page</label>
-        <label class="btn btn-primary" for="phLoad">Load photo</label>
-        <label class="btn btn-danger" for="phDamage">Damage</label>
-      </div>
-      <input id="phBol" type="file" accept="image/*" capture="environment" hidden>
-      <input id="phLoad" type="file" accept="image/*" capture="environment" hidden>
-      <input id="phDamage" type="file" accept="image/*" capture="environment" hidden>
+    <details class="card more">
+      <summary>Photos <span class="meta" id="sPhotos"></span></summary>
+      <p class="hint">BOL (each page), at least <span id="minPh">3</span> load photos, and any damage. Tap a photo to see it.</p>
       <div id="photoGrid" class="photo-grid"></div>
-    </section>
+    </details>
 
-    <!-- Close -->
-    <section class="card send-card" id="sendCard">
-      <h3>Close load and send to office</h3>
-      <ul id="checklist" class="checklist"></ul>
-      <button id="closeBtn" class="btn btn-primary btn-xl">Close load and send</button>
-      <div id="sendResult"></div>
+    <details class="card more">
+      <summary>More</summary>
       <div class="actions">
         <button id="pdfBtn" class="btn btn-small">View PDF</button>
         <button id="csvBtn" class="btn btn-small">Download CSV</button>
@@ -226,15 +216,39 @@
         <button id="resendBtn" class="btn btn-small" hidden>Email again</button>
         <button id="deleteBtn" class="btn btn-danger btn-small">Delete from this device</button>
       </div>
-    </section>
+    </details>
   </main>
 </div>
 
-<div id="camOverlay" class="cam-overlay" hidden>
-  <div class="cam-card">
-    <div class="cam-head"><strong id="camTitle">Scan a barcode</strong><button id="camClose" class="btn btn-small">Done</button></div>
-    <div id="camReader"></div>
-    <p class="hint" id="camHint">Hold one barcode flat in the box. The camera stays open for the next one.</p>
+<!-- GUIDED SCANNER: one step at a time, camera stays open -->
+<div id="guide" class="guide" hidden>
+  <div class="g-top">
+    <div class="g-count"><strong id="gCount">0</strong><span id="gExp"></span></div>
+    <button id="gDone" class="btn">Done</button>
+  </div>
+  <div class="g-steps" id="gSteps">
+    <span data-s="item">1 Item</span><span data-s="vin">2 VIN</span><span data-s="color">3 Color</span><span data-s="qty" hidden>4 Qty</span>
+  </div>
+  <div id="scanBox" class="g-main">
+    <div class="g-prompt" id="gPrompt">Scan the ITEM</div>
+    <div class="g-help" id="gHelp"></div>
+    <div id="camReader" class="g-cam"></div>
+    <p id="scanMsg" class="scan-msg" role="status"></p>
+    <div id="pickBox" class="pick-box" hidden></div>
+    <div class="slots" id="slots">
+      <div class="slot" data-k="item"><span>Item</span><strong id="slItem">-</strong><em id="slItemSub"></em></div>
+      <div class="slot" data-k="vin"><span>VIN</span><strong id="slVin">-</strong><em id="slVinSub"></em></div>
+      <div class="slot" data-k="color"><span>Color</span><strong id="slColor">-</strong><em id="slColorSub"></em></div>
+      <div class="slot" data-k="qty"><span>Qty</span><strong id="slQty">1</strong><em id="slQtySub"></em></div>
+      <div class="slot" data-k="lot" hidden><span>Lot</span><strong id="slLot"></strong></div>
+    </div>
+    <div class="g-tools">
+      <button id="gType" class="btn btn-small">Type it instead</button>
+      <button id="clearUnitBtn" class="btn btn-small">Start this unit over</button>
+      <button id="gCamToggle" class="btn btn-small">Camera off (Bluetooth scanner)</button>
+      <button id="saveUnitBtn" class="btn btn-small" hidden>Save unit</button>
+    </div>
+    <input id="scanIn" class="g-in" autocomplete="off" spellcheck="false" autocapitalize="characters" enterkeyhint="go" aria-label="Scanner input" tabindex="-1">
   </div>
 </div>
 
