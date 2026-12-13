@@ -1,4 +1,4 @@
-# LWH Offline Receiving (v2.0.1)
+# LWH Offline Receiving (v2.0.2)
 
 Inbound receiving for a site with phone data only (Zero Street to start). Built for CFMOTO units shipped to ArcBest.
 Everything is saved on the phone first, synced to Supabase (LWH Companion) whenever there is signal, and each closed
@@ -17,7 +17,7 @@ load is emailed to the office with a PDF that has a barcode for every field the 
    - Yellow = read from the photo. Red = the two reads disagree: check the paper.
    - The PO is checked against inbound **dock appointments** (Dock Appointments app). If the photo misread a digit,
      it offers the matching appointment's PO. You can also just pick the appointment.
-   - Consignee defaults to the phone's site (`LWHZER` Zero Street / `LWHWHE` Hwy 45). Bill-to `ARCFO`. Lot = today (`12-12-26`).
+   - Consignee defaults to the phone's site (`LWHZE` Zero Street / `LWHWHE` Hwy 45). Bill-to `ARCFO`. Lot = today (`12-12-26`).
 3. **Scan units** into one box, in any order: item (PRODUCT NO, `U27BZABBMUSEH`), VIN, color, qty.
    - The app knows which barcode is which. The **Vehicle code** barcode is rejected with a message.
    - VIN: 17 characters + check digit (every CFMOTO VIN on hand passes), so misreads are caught.
@@ -31,7 +31,7 @@ load is emailed to the office with a PDF that has a barcode for every field the 
 5. **Close load and send:** builds the PDF on the phone, syncs, and emails the office. Read-only after that.
 
 ## What the office gets (one email per load)
-- Subject: `Received: LWHZER | PO CFM-26CFTTN-647277-3 | BOL ARC120421AR | 5 units | RCV-yymmdd-####`
+- Subject: `Received: LWHZE | PO CFM-26CFTTN-647277-3 | BOL ARC120421AR | 5 units | RCV-yymmdd-####`
 - Count check and "check before entering" warnings at the top
 - **PDF:** page 1 = WMS entry sheet. Code 128 barcodes for shipper, consignee, bill-to, PO, order, BOL, lot, and per unit
   item / lot / VIN / color / qty. Then the BOL photos and the load / damage photos.

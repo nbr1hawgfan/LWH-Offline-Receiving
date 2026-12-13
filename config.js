@@ -17,7 +17,7 @@ window.LWH_CONFIG = {
     { code: 'CWSLE', name: 'CWS Laredo, TX (ArcBest BOL)' }
   ],
   consignees: [
-    { code: 'LWHZER', name: 'Zero Street' },
+    { code: 'LWHZE', name: 'Zero Street' },
     { code: 'LWHWHE', name: '8501 State Hwy 45' }
   ],
   billTo: 'ARCFO',

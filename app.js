@@ -4,7 +4,7 @@
    office gets one email per load. */
 (function () {
   'use strict';
-  const APP_VERSION = '2.0.1';
+  const APP_VERSION = '2.0.2';
   const CFG = window.LWH_CONFIG;
   const $ = (id) => document.getElementById(id);
 
@@ -30,7 +30,8 @@
   try { settings = JSON.parse(localStorage.getItem(SKEY) || '{}'); } catch (e) { settings = {}; }
   if (!settings.device) settings.device = uid();
   if (settings.autoColor == null) settings.autoColor = true;
-  if (!settings.site) settings.site = CFG.consignees[0].code;
+  if (settings.site === 'LWHZER') settings.site = 'LWHZE';   // Zero Street code changed (Dec 2026)
+  if (!settings.site || !CFG.consignees.some((c) => c.code === settings.site)) settings.site = CFG.consignees[0].code;
   const saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (e) { /* full */ } };
   saveSettings();
   const signedIn = () => !!settings.token;
@@ -1134,6 +1135,9 @@
   async function start() {
     $('verLbl').textContent = 'v' + APP_VERSION;
     try { loads = await dbAll(); } catch (e) { loads = []; alert('Device storage is not available (private browsing?). Loads cannot be saved in this mode.'); }
+    for (const L of loads) {   // open loads started with the old Zero Street code
+      if (L.consignee === 'LWHZER' && L.status !== 'closed') { L.consignee = 'LWHZE'; await persist(L); }
+    }
     loads.forEach((L) => { L.lines = L.lines || []; L.photos = L.photos || []; L.bol_vins = L.bol_vins || []; L.bol_items = L.bol_items || []; L.sync = L.sync || { dirty: true }; });
     const cutoff = Date.now() - CFG.keepSentDays * 86400000;
     for (const L of loads.filter((x) => x.sync.emailed && Date.parse(x.sync.emailed_at) < cutoff)) await dbDel(L.id);
